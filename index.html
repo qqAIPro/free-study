@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>DOREI HUB - 10Q FIXED</title>
+    <style>
+        body { background: #fdfdfd; color: #333; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        header { width: 100%; padding: 10px 0; text-align: center; background: #fff; border-bottom: 2px solid #00d2ff; position: relative; }
+        #score-display { font-size: 38px; font-weight: 900; color: #00d2ff; }
+        
+        #combo-container { position: absolute; left: 20px; top: 10px; text-align: left; }
+        #combo-count { font-size: 30px; font-weight: 900; color: #ff6b6b; display: none; }
+        #combo-label { font-size: 10px; color: #ff6b6b; font-weight: bold; }
+
+        .grammar-selector { position: absolute; top: 10px; right: 10px; display: flex; gap: 3px; }
+        .g-btn { font-size: 10px; padding: 2px 5px; border: 1px solid #ddd; background: #fff; cursor: pointer; border-radius: 4px; }
+        .g-btn.active { background: #ff6b6b; color: #fff; border-color: #ff6b6b; }
+
+        .timer-unit { margin: 10px 0; padding: 5px 20px; background: #fff; border-radius: 15px; border: 3px solid #ff6b6b; color: #ff6b6b; font-weight: bold; font-family: monospace; font-size: 24px; }
+
+        .quiz-container { width: 95%; max-width: 650px; background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .mode-selector, .level-selector { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 10px 0; }
+        
+        .btn { border: 2px solid #00d2ff; background: #fff; color: #00d2ff; padding: 10px 2px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .btn.active { background: #00d2ff; color: #fff; }
+        .btn-review { grid-column: span 4; background: #fff0f3 !important; border-color: #ff6b6b !important; color: #ff6b6b !important; }
+
+        #quiz-screen { display: none; text-align: center; }
+        .question-box { background: #fcfcfc; padding: 25px; border-radius: 15px; margin-bottom: 15px; border: 2px solid #eee; border-top: 6px solid #00d2ff; min-height: 120px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .question { font-size: 32px; font-weight: 800; margin: 10px 0; }
+        .hint-tag { color: #ff6b6b; font-size: 14px; font-weight: bold; }
+        
+        #input-area { margin-top: 15px; display: none; width: 100%; }
+        #answer-input { width: 85%; padding: 12px; font-size: 22px; border: 2px solid #eee; border-radius: 10px; text-align: center; outline: none; }
+        
+        .options { display: grid; gap: 8px; width: 100%; }
+        .option-btn { width: 100%; padding: 14px; border: 1px solid #eee; border-radius: 10px; background: #fff; cursor: pointer; font-size: 17px; }
+
+        #feedback { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 120px; pointer-events: none; opacity: 0; z-index: 1000; }
+        .active-fb { animation: pop 0.4s ease-out; }
+        @keyframes pop { 0%{opacity:0; scale:0.5;} 50%{opacity:1;} 100%{opacity:0;} }
+    </style>
+</head>
+<body onload="initApp()">
+
+<header>
+    <div id="combo-container">
+        <div id="combo-count">0</div>
+        <div id="combo-label">COMBO</div>
+    </div>
+    <div id="score-display">0 / 10</div>
+</header>
+
+<div class="timer-unit" id="timer-display">25:00</div>
+
+<div class="quiz-container">
+    <div id="setup-screen">
+        <h3 style="text-align:center; font-size:14px;">モード選択</h3>
+        <div class="mode-selector">
+            <button class="btn active" id="mode-mean" onclick="setMode('mean')">意味</button>
+            <button class="btn" id="mode-spell" onclick="setMode('spell')">スペル</button>
+            <button class="btn" id="mode-type" onclick="setMode('type')">文字打ち</button>
+            <button class="btn" id="mode-write" onclick="setMode('write')">作文</button>
+        </div>
+        <h3 style="text-align:center; font-size:14px;">コース選択 (10問)</h3>
+        <div class="level-selector">
+            <button class="btn btn-review" id="review-btn" onclick="startQuiz('review')">🔥 苦手克服 (0)</button>
+            <button class="btn" onclick="startQuiz('中1')">中1</button>
+            <button class="btn" onclick="startQuiz('中2')">中2</button>
+            <button class="btn" onclick="startQuiz('中3')">中3</button>
+            <button class="btn" onclick="startQuiz('高1')">高1</button>
+            <button class="btn" onclick="startQuiz('高2')">高2</button>
+            <button class="btn" onclick="startQuiz('高3')">高3</button>
+        </div>
+    </div>
+
+    <div id="quiz-screen">
+        <div class="question-box">
+            <div class="grammar-selector">
+                <button class="g-btn active" id="g-base" onclick="changeGrammar('base')">原</button>
+                <button class="g-btn" id="g-past" onclick="changeGrammar('past')">過</button>
+                <button class="g-btn" id="g-ing" onclick="changeGrammar('ing')">進</button>
+                <button class="g-btn" id="g-will" onclick="changeGrammar('will')">未</button>
+            </div>
+            <div id="type-tag" class="hint-tag"></div>
+            <div class="question" id="questionText"></div>
+            <div id="input-area"><input type="text" id="answer-input" autocomplete="off"></div>
+        </div>
+        <div class="options" id="optionsContainer"></div>
+    </div>
+</div>
+
+<div id="feedback">⭕</div>
+
+<script>
+    const webhookURL = "https://discordapp.com/api/webhooks/1474749013269024942/czlfh0v-jJZ2ZA35-Tdc4UMlFWJ9MiOfA4zrL5Dv5CgQw6S0x3ovCJEFFDj5iSu8tqmf";
+
+    const DB = {
+        "中1": [{w:"play",m:"遊ぶ",v:"played",g:"playing",s:"I ( ) tennis."}, {w:"study",m:"勉強する",v:"studied",g:"studying",s:"She ( ) math."}, {w:"walk",m:"歩く",v:"walked",g:"walking",s:"I ( ) to school."}, {w:"help",m:"助ける",v:"helped",g:"helping",s:"He ( ) me."}],
+        "中2": [{w:"run",m:"走る",v:"ran",g:"running",s:"He ( ) fast."}, {w:"eat",m:"食べる",v:"ate",g:"eating",s:"I ( ) an apple."}, {w:"make",m:"作る",v:"made",g:"making",s:"She ( ) a cake."}, {w:"buy",m:"買う",v:"bought",g:"buying",s:"I ( ) a book."}],
+        "中3": [{w:"find",m:"見つける",v:"found",g:"finding",s:"I ( ) a pen."}, {w:"break",m:"壊す",v:"broke",g:"breaking",s:"He ( ) the cup."}],
+        "高1": [{w:"actually",m:"実際に",s:"It ( ) happened."}, {w:"abroad",m:"外国で",s:"I went ( )."}],
+        "高2": [{w:"invade",m:"侵略する",v:"invaded",g:"invading",s:"They ( ) it."}, {w:"explode",m:"爆発する",v:"exploded",g:"exploding",s:"The bomb ( )."}],
+        "高3": [{w:"depart",m:"出発する",v:"departed",g:"departing",s:"We ( ) early."}, {w:"surface",m:"表面",s:"On the ( )."}]
+    };
+
+    let quizMode = 'mean', quizPool = [], currentIdx = 0, corrects = 0, currentAnswer = "";
+    let activeGrammar = 'base', timeLeft = 1500, timerId = null, combo = 0;
+    let wrongWords = JSON.parse(localStorage.getItem('wrongWords') || '[]');
+
+    function initApp() { updateReviewBtn(); }
+    function updateReviewBtn() { document.getElementById('review-btn').innerText = `🔥 苦手克服 (${wrongWords.length})`; }
+
+    function setMode(m) {
+        quizMode = m;
+        ['mean', 'spell', 'type', 'write'].forEach(i => document.getElementById('mode-'+i).classList.toggle('active', quizMode === i));
+    }
+
+    function changeGrammar(g) {
+        activeGrammar = g;
+        ['base', 'past', 'ing', 'will'].forEach(i => document.getElementById('g-'+i).classList.toggle('active', activeGrammar === i));
+        if(quizPool.length > 0) renderQuestion();
+    }
+
+    function startTimer() {
+        if (timerId) return;
+        timerId = setInterval(() => {
+            timeLeft--;
+            let m = Math.floor(timeLeft/60), s = timeLeft%60;
+            document.getElementById('timer-display').innerText = `${m}:${s<10?'0':''}${s}`;
+            if(timeLeft <= 0) { clearInterval(timerId); alert("25分終了！"); }
+        }, 1000);
+    }
+
+    function startQuiz(lv) {
+        startTimer();
+        let source = (lv === 'review') ? wrongWords : (DB[lv] || []);
+        if(source.length === 0) { alert("問題がないぜ！"); return; }
+        
+        // シャッフルして最大10問を抽出
+        quizPool = [...source].sort(() => Math.random() - 0.5);
+        if(quizPool.length > 10) quizPool = quizPool.slice(0, 10);
+        
+        currentIdx = 0; corrects = 0; combo = 0;
+        document.getElementById('setup-screen').style.display = "none";
+        document.getElementById('quiz-screen').style.display = "block";
+        updateComboDisplay();
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        if(currentIdx >= quizPool.length) { finishQuiz(); return; }
+        
+        const item = quizPool[currentIdx];
+        let q = "", a = "", tag = "";
+
+        let word = item.w, mean = item.m;
+        if(activeGrammar === 'past' && item.v) { word = item.v; mean += "(過去)"; tag="【過去】"; }
+        else if(activeGrammar === 'ing' && item.g) { word = item.g; mean += "(進行)"; tag="【進行】"; }
+        else if(activeGrammar === 'will') { word = "will " + item.w; mean += "(未来)"; tag="【未来】"; }
+        else { tag="【基本】"; }
+
+        if(quizMode === 'mean') { q = word; a = mean; }
+        else if(quizMode === 'spell' || quizMode === 'type') { q = mean; a = word; }
+        else if(quizMode === 'write') {
+            tag = "【作文】";
+            const isFill = Math.random() > 0.5;
+            q = isFill ? (item.s || "I ( ) it.").replace("( )", `( ${mean} )`) : mean + " を英文にせよ";
+            a = (item.s || "").replace("( )", word) || word;
+        }
+
+        currentAnswer = a;
+        document.getElementById('questionText').innerText = q;
+        document.getElementById('type-tag').innerText = tag;
+        document.getElementById('score-display').innerText = `${corrects} / ${quizPool.length}`;
+
+        const inputArea = document.getElementById('input-area');
+        const optCont = document.getElementById('optionsContainer');
+
+        if(quizMode === 'type' || quizMode === 'write') {
+            inputArea.style.display = "block"; optCont.style.display = "none";
+            const f = document.getElementById('answer-input'); f.value = ""; f.focus();
+        } else {
+            inputArea.style.display = "none"; optCont.style.display = "grid";
+            showOptions(a);
+        }
+    }
+
+    function showOptions(correct) {
+        const container = document.getElementById('optionsContainer');
+        container.innerHTML = "";
+        let opts = [correct];
+        let all = Object.values(DB).flat().map(i => quizMode === 'mean' ? i.m : i.w);
+        while(opts.length < 4) {
+            let w = all[Math.floor(Math.random() * all.length)];
+            if(!opts.includes(w)) opts.push(w);
+        }
+        opts.sort(() => Math.random() - 0.5).forEach(o => {
+            const btn = document.createElement('button');
+            btn.className = "option-btn"; btn.innerText = o;
+            btn.onclick = () => check(o === correct);
+            container.appendChild(btn);
+        });
+    }
+
+    function check(isCorrect) {
+        const item = quizPool[currentIdx];
+        if(isCorrect) {
+            corrects++; combo++; showFB("⭕");
+            wrongWords = wrongWords.filter(w => w.w !== item.w);
+        } else {
+            combo = 0; showFB("❌");
+            if(!wrongWords.some(w => w.w === item.w)) wrongWords.push(item);
+        }
+        
+        localStorage.setItem('wrongWords', JSON.stringify(wrongWords));
+        updateReviewBtn();
+        updateComboDisplay();
+        currentIdx++;
+        
+        // 10問終わるまで renderQuestion を呼び続ける
+        renderQuestion();
+    }
+
+    function updateComboDisplay() {
+        const c = document.getElementById('combo-count');
+        if (combo > 1) { c.innerText = combo; c.style.display = "block"; }
+        else { c.style.display = "none"; }
+    }
+
+    function showFB(m) { const fb = document.getElementById('feedback'); fb.innerText = m; fb.className = "active-fb"; setTimeout(()=>fb.className="",400); }
+    
+    document.addEventListener('keypress', (e) => {
+        if(e.key === 'Enter' && (quizMode === 'type' || quizMode === 'write')) {
+            const val = document.getElementById('answer-input').value.trim().toLowerCase();
+            check(val === currentAnswer.toLowerCase());
+        }
+    });
+
+    async function finishQuiz() {
+        await fetch(webhookURL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: `🏁 終了: ${corrects}/${quizPool.length}, 最大コンボ: ${combo}` }) });
+        alert(`終了！ 正解数: ${corrects} / ${quizPool.length}`);
+        location.reload();
+    }
+</script>
+</body>
+</html>
